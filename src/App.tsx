@@ -66,9 +66,11 @@ function AppGate() {
   )
 }
 
+const basename = import.meta.env.BASE_URL.replace(/\/$/, '')
+
 export default function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={basename || undefined}>
       <AppGate />
     </BrowserRouter>
   )
