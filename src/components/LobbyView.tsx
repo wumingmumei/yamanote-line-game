@@ -1,5 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { errorMessage } from '../i18n/errors'
+import { copyText } from '../lib/clipboard'
+import { buildRoomInvite } from '../lib/invite'
 import { listTopics, startGame, updateRoomSettings } from '../services/game'
 import type { GameState, Topic } from '../types/game'
 import { LoopLine } from './LoopLine'
@@ -29,6 +31,52 @@ export function LobbyView({ state, onApplyState }: LobbyViewProps) {
   const [starting, setStarting] = useState(false)
   const [actionError, setActionError] = useState<string | null>(null)
   const [savedHint, setSavedHint] = useState(false)
+
+  const inviteText = buildRoomInvite(room)
+  const [inviteCopied, setInviteCopied] = useState(false)
+  const [inviteHint, setInviteHint] = useState<string | null>(null)
+  const inviteTimerRef = useRef<number | null>(null)
+  const canShare = typeof navigator.share === 'function'
+
+  useEffect(
+    () => () => {
+      if (inviteTimerRef.current) window.clearTimeout(inviteTimerRef.current)
+    },
+    [],
+  )
+
+  const showInviteHint = (hint: string) => {
+    setInviteHint(hint)
+    if (inviteTimerRef.current) window.clearTimeout(inviteTimerRef.current)
+    inviteTimerRef.current = window.setTimeout(() => {
+      setInviteHint(null)
+      setInviteCopied(false)
+    }, 2200)
+  }
+
+  const handleCopyInvite = async () => {
+    const ok = await copyText(inviteText)
+    setInviteCopied(ok)
+    if (ok) {
+      showInviteHint('已复制邀请内容，粘贴到 QQ / 微信发给好友即可。')
+    } else {
+      showInviteHint('复制失败，请长按上方邀请内容手动复制。')
+    }
+  }
+
+  const handleShareInvite = async () => {
+    if (!canShare) return
+    try {
+      await navigator.share({
+        title: `山手线游戏 · 房间 ${room.room_code}`,
+        text: inviteText,
+      })
+    } catch (caught: unknown) {
+      if ((caught as Error | null)?.name !== 'AbortError') {
+        showInviteHint('无法调起系统分享，请改用「复制邀请」。')
+      }
+    }
+  }
 
   useEffect(() => {
     setTopicId(room.topic.id)
@@ -136,6 +184,42 @@ export function LobbyView({ state, onApplyState }: LobbyViewProps) {
         </section>
 
         <section className="sign-panel p-5 sm:p-6">
+          <p className="eyebrow">INVITE · 邀请好友</p>
+          <h3 className="mt-1 text-lg font-black text-ink">把邀请发给好友</h3>
+          <p className="mt-1.5 text-xs font-medium leading-relaxed text-moss">
+            邀请内容已带有房间链接、主题简介和房间号，好友点开链接后输入昵称即可入座。
+          </p>
+
+          <pre className="mt-3 whitespace-pre-wrap break-all rounded-lg border-2 border-ink bg-paper-2 px-3 py-2.5 font-sans text-xs font-medium leading-relaxed text-ink">
+            {inviteText}
+          </pre>
+
+          <div className="mt-3 flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              className="btn btn-primary h-9 px-3.5 py-1 text-xs"
+              onClick={() => void handleCopyInvite()}
+            >
+              {inviteCopied ? '已复制邀请' : '复制邀请'}
+            </button>
+            {canShare && (
+              <button
+                type="button"
+                className="btn h-9 bg-white px-3.5 py-1 text-xs text-ink"
+                onClick={() => void handleShareInvite()}
+              >
+                分享给好友…
+              </button>
+            )}
+            {inviteHint && (
+              <span className="text-xs font-semibold text-moss">
+                {inviteHint}
+              </span>
+            )}
+          </div>
+        </section>
+
+        <section className="sign-panel p-5 sm:p-6">
           <div className="flex items-center justify-between gap-2">
             <div>
               <p className="eyebrow">PLAYERS · 玩家列表</p>
@@ -154,7 +238,7 @@ export function LobbyView({ state, onApplyState }: LobbyViewProps) {
 
           <p className="mt-4 text-xs font-medium leading-relaxed text-moss">
             座位按加入顺序固定；等待期间房主离开会自动转交给下一位玩家。
-            把房间号分享给朋友即可邀请加入。
+            点击上方「复制邀请」发给朋友即可邀请加入。
           </p>
         </section>
       </div>

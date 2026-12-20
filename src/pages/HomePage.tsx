@@ -1,6 +1,6 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import type { FormEvent } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { LoopLine } from '../components/LoopLine'
 import { Notice } from '../components/Notice'
 import { errorMessage } from '../i18n/errors'
@@ -45,7 +45,16 @@ const RULES = [
 
 export function HomePage() {
   const navigate = useNavigate()
+  const [searchParams] = useSearchParams()
   const [remembered] = useState(() => loadRememberedRoom())
+
+  // Invite links look like /?code=ABC123 and prefill the join form.
+  const [inviteCode] = useState(() => {
+    const raw = normalizeRoomCodeInput(searchParams.get('code') ?? '')
+    return isValidRoomCode(raw) ? raw : ''
+  })
+  const joinFormRef = useRef<HTMLFormElement>(null)
+  const joinNicknameRef = useRef<HTMLInputElement>(null)
 
   const [topics, setTopics] = useState<Topic[]>([])
   const [topicsLoading, setTopicsLoading] = useState(true)
@@ -60,7 +69,7 @@ export function HomePage() {
   const [creating, setCreating] = useState(false)
   const [createError, setCreateError] = useState<string | null>(null)
 
-  const [joinCode, setJoinCode] = useState('')
+  const [joinCode, setJoinCode] = useState(inviteCode)
   const [joinNickname, setJoinNickname] = useState(() => loadStoredNickname())
   const [joining, setJoining] = useState(false)
   const [joinError, setJoinError] = useState<string | null>(null)
@@ -89,6 +98,18 @@ export function HomePage() {
       active = false
     }
   }, [topicsReloadKey])
+
+  useEffect(() => {
+    if (!inviteCode) return
+    const timer = window.setTimeout(() => {
+      joinFormRef.current?.scrollIntoView({
+        behavior: 'smooth',
+        block: 'center',
+      })
+      joinNicknameRef.current?.focus({ preventScroll: true })
+    }, 80)
+    return () => window.clearTimeout(timer)
+  }, [inviteCode])
 
   const selectedTopic = topics.find((topic) => topic.id === topicId)
 
@@ -212,7 +233,7 @@ export function HomePage() {
               说出别人没说过的站。
             </h1>
             <p className="mt-4 max-w-xl text-base font-medium leading-relaxed text-ink-3 sm:text-lg">
-              创建房间，把 6 位房间号发给朋友。大家轮流说出主题里的答案，
+              创建房间，把邀请链接发给朋友。大家轮流说出主题里的答案，
               答错、重复或超时立刻淘汰——活到最后的玩家获胜。
             </p>
 
@@ -261,6 +282,13 @@ export function HomePage() {
           className="mt-10 grid gap-6 md:grid-cols-2"
           aria-label="开始游戏"
         >
+          {inviteCode && (
+            <div className="sign-panel-flat rounded-lg bg-line px-4 py-3 text-sm font-bold text-ink md:col-span-2">
+              好友邀请你加入房间{' '}
+              <span className="font-mono tracking-[0.18em]">{inviteCode}</span>
+              ，房间号已自动填好，输入昵称即可入座。
+            </div>
+          )}
           <form
             onSubmit={handleCreate}
             className="sign-panel flex flex-col p-5 sm:p-6"
@@ -397,13 +425,14 @@ export function HomePage() {
           </form>
 
           <form
+            ref={joinFormRef}
             onSubmit={handleJoin}
             className="sign-panel flex flex-col bg-ink p-5 text-paper sm:p-6"
           >
             <p className="eyebrow text-paper-3">JOIN ROOM</p>
             <h2 className="mt-1 text-2xl font-black text-paper">加入房间</h2>
             <p className="mt-1 text-sm font-medium text-paper-3">
-              向房主索取 6 位房间号，输入昵称即可入座。
+              用好友发来的房间号或邀请链接，输入昵称即可入座。
             </p>
 
             <div className="mt-5 flex flex-col gap-4">
@@ -438,6 +467,7 @@ export function HomePage() {
                   你的昵称
                 </label>
                 <input
+                  ref={joinNicknameRef}
                   id="join-nickname"
                   className="field"
                   value={joinNickname}

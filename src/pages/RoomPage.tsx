@@ -7,6 +7,8 @@ import { ResultView } from '../components/ResultView'
 import { useRoom } from '../hooks/useRoom'
 import { errorMessage, toAppError } from '../i18n/errors'
 import { ROOM_STATUS_LABEL } from '../i18n/labels'
+import { copyText } from '../lib/clipboard'
+import { buildRoomInvite } from '../lib/invite'
 import {
   clearRememberedRoom,
   loadRememberedRoom,
@@ -135,33 +137,13 @@ export function RoomPage() {
 
   const handleCopy = async () => {
     if (!state) return
-    const code = state.room.room_code
-    let ok = false
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(code)
-        ok = true
-      }
-    } catch {
-      ok = false
-    }
-    if (!ok) {
-      try {
-        const area = document.createElement('textarea')
-        area.value = code
-        area.setAttribute('readonly', '')
-        area.style.position = 'fixed'
-        area.style.top = '0'
-        area.style.left = '0'
-        area.style.opacity = '0'
-        document.body.appendChild(area)
-        area.select()
-        ok = document.execCommand('copy')
-        area.remove()
-      } catch {
-        ok = false
-      }
-    }
+    // Waiting rooms share a full invite (link + intro + code);
+    // once started, only the room code is worth copying.
+    const text =
+      state.room.status === 'waiting'
+        ? buildRoomInvite(state.room)
+        : state.room.room_code
+    const ok = await copyText(text)
     setCopied(ok)
     if (copyTimerRef.current) window.clearTimeout(copyTimerRef.current)
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800)
@@ -330,7 +312,11 @@ export function RoomPage() {
                 className="btn h-9 px-3 py-1 text-xs"
                 onClick={handleCopy}
               >
-                {copied ? '已复制' : '复制房间号'}
+                {copied
+                  ? '已复制'
+                  : status === 'waiting'
+                    ? '复制邀请'
+                    : '复制房间号'}
               </button>
             </div>
             <button
