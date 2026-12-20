@@ -110,6 +110,20 @@ npm run preview     # 本地预览生产构建
 4. 在轻量应用服务器控制台的「防火墙」中放行入方向 **TCP 8081**，来源 `0.0.0.0/0`。
 5. 访问 `http://<服务器公网IP>:8081/`。`.env.local` 里的 Supabase 配置在构建时已内联进产物，无需在服务器上再次配置。
 
+## 部署到 GitHub Pages（免费临时入口）
+
+线上地址：<https://wumingmumei.github.io/yamanote-line-game/>
+
+- Pages 的发布源是 `gh-pages` 分支（Settings → Pages → Source: Deploy from a branch → `gh-pages` / root），`main` 分支只存源码。
+- 重新发布：先确保本地 `.env.local` 有 `VITE_SUPABASE_URL` 与 `VITE_SUPABASE_ANON_KEY`，然后运行：
+  ```powershell
+  npm run build          # 需要子路径时: $env:BASE_PATH='/yamanote-line-game/'; npm run build
+  Copy-Item dist\index.html dist\404.html -Force; New-Item -ItemType File -Force dist\.nojekyll | Out-Null
+  ```
+  再把 `dist` 推到远端 `gh-pages` 分支（脚本 `deploy/pages.sh` 已封装上述步骤，需要 bash）。
+- `vite.config.ts` 通过 `BASE_PATH` 环境变量切换部署前缀：不设置时是 `/`（阿里云 / 本地），设为 `/yamanote-line-game/` 时适配 GitHub Pages 子路径。
+- `dist/404.html` 是 `index.html` 的副本，用于让 `/room/<id>` 深链接刷新后仍能回到单页应用。
+
 ## 服务端接口（RPC）
 
 | RPC | 说明 |
