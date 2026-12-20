@@ -4,7 +4,7 @@ import { stationForSeat } from '../data/stations'
 import { errorMessage } from '../i18n/errors'
 import { REASON_LABEL } from '../i18n/labels'
 import { submitAnswer } from '../services/game'
-import type { AnswerRecord, GameState } from '../types/game'
+import type { GameState } from '../types/game'
 import { CountdownPill, CountdownStrip } from './Countdown'
 import { LoopLine } from './LoopLine'
 import { Notice } from './Notice'
@@ -15,54 +15,6 @@ interface GameViewProps {
   serverNow: () => number
   onApplyState: (next: GameState) => void
   onRefresh: () => Promise<void>
-}
-
-const BANNER_STYLE: Record<AnswerRecord['result'], string> = {
-  correct: 'border-line-deep bg-[#eef7d8]',
-  wrong: 'border-signal bg-[#fde8e6]',
-  duplicate: 'border-amber bg-[#fdf3df]',
-  timeout: 'border-ink bg-paper-2',
-}
-
-const BANNER_DOT: Record<AnswerRecord['result'], string> = {
-  correct: 'bg-line-deep',
-  wrong: 'bg-signal',
-  duplicate: 'bg-amber',
-  timeout: 'bg-ink',
-}
-
-const BANNER_RESULT: Record<AnswerRecord['result'], string> = {
-  correct: '答对了',
-  wrong: '答错了',
-  duplicate: '重复了',
-  timeout: '超时了',
-}
-
-function LatestAnswerBanner({
-  answer,
-  meId,
-}: {
-  answer: AnswerRecord
-  meId: string | null | undefined
-}) {
-  const who = answer.player_id === meId ? '你' : answer.nickname
-
-  return (
-    <div
-      className={`sign-panel-flat flex items-center gap-2 rounded-lg px-2.5 py-1.5 sm:gap-2.5 sm:px-3 sm:py-2 ${BANNER_STYLE[answer.result]}`}
-      role="status"
-      aria-live="polite"
-    >
-      <span
-        className={`h-2.5 w-2.5 shrink-0 rounded-full ${BANNER_DOT[answer.result]}`}
-        aria-hidden="true"
-      />
-      <p className="min-w-0 truncate text-[13px] font-black leading-snug text-ink sm:text-base">
-        {who}
-        {BANNER_RESULT[answer.result]}
-      </p>
-    </div>
-  )
 }
 
 export function GameView({
@@ -167,12 +119,6 @@ export function GameView({
 
       <div className="flex min-h-0 flex-1 flex-col gap-2 sm:gap-3 lg:flex-row">
         <div className="contents lg:flex lg:min-h-0 lg:min-w-0 lg:flex-1 lg:flex-col lg:gap-3">
-          {latestAnswer && (
-            <div className="order-1 lg:order-none lg:shrink-0">
-              <LatestAnswerBanner answer={latestAnswer} meId={me?.player_id} />
-            </div>
-          )}
-
           <section className="sign-panel order-2 shrink-0 p-2.5 sm:p-4 lg:order-none">
             {isMyTurn ? (
               <div className="rounded-lg border-2 border-ink bg-line p-2.5 shadow-[3px_3px_0_0_#0c1a14] sm:p-3.5">
@@ -277,7 +223,7 @@ export function GameView({
             <div className="flex min-h-0 flex-1 flex-col items-center justify-center gap-2 py-4 text-center">
               <p className="text-2xl font-black text-ink">靠记忆打赢这一局</p>
               <p className="max-w-md text-sm font-medium leading-relaxed text-moss">
-                游戏中不会显示答题记录，只提示上一回合的结果。
+                游戏中不会显示答题记录，只在上一位玩家头顶显示气泡提示他刚才的回答。
                 记住别人说过的答案，别重复、别超时。
               </p>
             </div>
@@ -293,6 +239,7 @@ export function GameView({
               serverNow={serverNow}
               totalSeconds={room.turn_duration}
               active={room.status === 'playing'}
+              latestAnswer={latestAnswer}
             />
           </section>
 

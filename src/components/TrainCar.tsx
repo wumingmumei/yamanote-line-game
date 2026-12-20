@@ -1,5 +1,5 @@
 import { REASON_LABEL } from '../i18n/labels'
-import type { PlayerState } from '../types/game'
+import type { AnswerRecord, PlayerState } from '../types/game'
 import { useCountdown } from './Countdown'
 import type { CountdownTone } from './Countdown'
 
@@ -10,6 +10,8 @@ interface TrainCarProps {
   serverNow: () => number
   totalSeconds: number
   active: boolean
+  /** Most recent answer; shown as a speech bubble above that rider. */
+  latestAnswer: AnswerRecord | null
 }
 
 type FigureTone = 'answering' | 'self' | 'alive' | 'out'
@@ -39,6 +41,27 @@ const BUBBLE_TONE: Record<CountdownTone, string> = {
   calm: 'bg-line-bright text-ink',
   warn: 'bg-amber text-ink',
   danger: 'bg-signal text-white',
+}
+
+const ANSWER_BUBBLE_STYLE: Record<AnswerRecord['result'], string> = {
+  correct: 'bg-line-bright text-ink',
+  wrong: 'bg-signal text-white',
+  duplicate: 'bg-amber text-ink',
+  timeout: 'bg-paper-2 text-ink',
+}
+
+const ANSWER_RESULT_MARK: Record<AnswerRecord['result'], string> = {
+  correct: '✓',
+  wrong: '✗',
+  duplicate: '↺',
+  timeout: '⏱',
+}
+
+const ANSWER_RESULT_LABEL: Record<AnswerRecord['result'], string> = {
+  correct: '答对',
+  wrong: '答错',
+  duplicate: '重复',
+  timeout: '超时',
 }
 
 function Figure({ tone }: { tone: FigureTone }) {
@@ -115,6 +138,7 @@ export function TrainCar({
   serverNow,
   totalSeconds,
   active,
+  latestAnswer,
 }: TrainCarProps) {
   const ordered = [...players].sort((a, b) => a.seat_order - b.seat_order)
   const aliveCount = ordered.filter((player) => player.status === 'alive').length
@@ -215,7 +239,7 @@ export function TrainCar({
                 }`}
                 aria-label={`${player.nickname}：${statusText}`}
               >
-                <div className="flex h-9 shrink-0 items-end justify-center">
+                <div className="relative flex h-9 w-full shrink-0 items-end justify-center">
                   {isCurrent && (
                     <div className="relative z-20 flex flex-col items-center">
                       <span
@@ -230,6 +254,43 @@ export function TrainCar({
                       <span
                         className={`-mt-px h-1.5 w-1.5 rotate-45 border-b-2 border-r-2 border-ink ${
                           BUBBLE_TONE[tone].split(' ')[0]
+                        }`}
+                        aria-hidden="true"
+                      />
+                    </div>
+                  )}
+
+                  {latestAnswer && latestAnswer.player_id === player.id && (
+                    <div
+                      className={`absolute bottom-0 z-30 flex flex-col ${
+                        ordered.length > 1 && index === 0
+                          ? 'left-0 items-start'
+                          : ordered.length > 1 && index === ordered.length - 1
+                            ? 'right-0 items-end'
+                            : 'left-1/2 -translate-x-1/2 items-center'
+                      }`}
+                    >
+                      <span
+                        className={`flex max-w-[6.5rem] items-center gap-1 rounded-lg border-2 border-ink px-1.5 py-0.5 text-[10px] font-black leading-tight shadow-[2px_2px_0_0_#0c1a14] sm:max-w-[9.5rem] sm:px-2 sm:py-1 sm:text-xs ${
+                          ANSWER_BUBBLE_STYLE[latestAnswer.result]
+                        }`}
+                        aria-label={`${player.nickname}${
+                          latestAnswer.submitted_answer
+                            ? ` 回答「${latestAnswer.submitted_answer}」`
+                            : ''
+                        }，${ANSWER_RESULT_LABEL[latestAnswer.result]}`}
+                      >
+                        <span className="min-w-0 break-words text-left">
+                          {latestAnswer.submitted_answer?.trim() ||
+                            ANSWER_RESULT_LABEL[latestAnswer.result]}
+                        </span>
+                        <span className="shrink-0 font-mono" aria-hidden="true">
+                          {ANSWER_RESULT_MARK[latestAnswer.result]}
+                        </span>
+                      </span>
+                      <span
+                        className={`-mt-px h-1.5 w-1.5 rotate-45 border-b-2 border-r-2 border-ink ${
+                          ANSWER_BUBBLE_STYLE[latestAnswer.result].split(' ')[0]
                         }`}
                         aria-hidden="true"
                       />
